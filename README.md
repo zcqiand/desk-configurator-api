@@ -34,6 +34,7 @@ npm run build      # 生产构建
 
 ## 快速链接
 
+- [部署手册](docs/conventions/deploy.md) — Cloudflare Workers / D1 / R2 / Resend 上线与冒烟清单
 - [CLAUDE.md](CLAUDE.md) — 开发约定与编码规范
 - [系统架构.md](docs/ARCHITECTURE.md) — 结构 / 边界 / 数据流 / 决策
 - [功能规格.md](docs/functions/function-tree.md) — 功能名称、描述与验收标准

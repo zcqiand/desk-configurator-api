@@ -9,3 +9,11 @@ compatibility_flags = ["nodejs_compat"]
 binding = "DB"
 database_name = "desk-configurator-api-db"
 database_id = "00000000-0000-0000-0000-000000000000"
+
+# R2 绑定：快照对象存储（部署时用真 bucket 名称替换；本地测试由 miniflare 模拟，不需凭据）。
+[[r2_buckets]]
+binding = "SNAPSHOTS"
+bucket_name = "desk-configurator-snapshots"
+
+# 密钥（RESEND_API_KEY / RFQ_FROM_EMAIL / RFQ_NOTIFY_WEBHOOK_URL）不进本文件：
+# 生产用 `wrangler secret put <KEY>` 注入，本地用 `.dev.vars`（gitignore），缺失即 fail-fast。

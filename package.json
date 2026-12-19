@@ -9,13 +9,16 @@
     "trace": "TRACE_MAP=1 vitest run",
     "lint": "eslint src tests",
     "format": "prettier --write src tests",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply desk-configurator-api-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply desk-configurator-api-db --remote"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
-    "hono": "^5.0.3"
+    "hono": "^5.0.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.0",
