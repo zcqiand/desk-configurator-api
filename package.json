@@ -1,0 +1,31 @@
+{
+  "name": "desk-configurator-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "gate": "cd ../.. && python scripts/gate.py -p desk-configurator-api",
+    "test": "vitest run",
+    "trace": "TRACE_MAP=1 vitest run",
+    "lint": "eslint src tests",
+    "format": "prettier --write src tests",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "prettier": "^3.4.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.0"
+  }
+}

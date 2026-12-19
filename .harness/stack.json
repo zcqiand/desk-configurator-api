@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "suite_version": "0.6.0",
+  "project": "desk-configurator-api",
+  "stack": "cloudflare-workers",
+  "gates": {
+    "L1": {
+      "name": "格式（Prettier）",
+      "cmd": [
+        "npx",
+        "--no",
+        "--",
+        "prettier",
+        "--check",
+        "src",
+        "tests"
+      ],
+      "fix": "先确认 `npm install` 跑过。然后 `npx prettier --write src tests`。"
+    },
+    "L2": {
+      "name": "静态检查（ESLint + typescript-eslint）",
+      "cmd": [
+        "npx",
+        "--no",
+        "--",
+        "eslint",
+        "src",
+        "tests"
+      ],
+      "fix": "先确认 `npm install` 跑过。逐条修复 eslint；禁止用 eslint-disable 掩盖，除非同行注释给出理由。规则误伤在 eslint.config.js 定向降级并写理由，禁改门定义。报 typescript 版本不受支持 = typescript 越过 6.1（typescript-eslint peer 上限），回 6.0.x。"
+    },
+    "L3": {
+      "name": "类型（tsc --noEmit，strict）",
+      "cmd": [
+        "npx",
+        "--no",
+        "--",
+        "tsc",
+        "--noEmit"
+      ],
+      "fix": "先确认 `npm install` 跑过。类型错回代码修；禁用 any / @ts-ignore / 放宽 tsconfig 绕过，除非附 ADR 说明。workers 侧 import 面见 mold/adapters/cloudflare-workers/README.md（禁 cloudflare:test 的 env/SELF；exports.default 须声明 Cloudflare.GlobalProps.mainModule）。"
+    },
+    "L4": {
+      "name": "测试（Vitest，workers 运行时）",
+      "cmd": [
+        "npx",
+        "--no",
+        "--",
+        "vitest",
+        "run"
+      ],
+      "fix": "先确认 `npm install` 跑过（报 vitest 不存在 = 没装依赖），再让测试变绿。报 failed to load config = package.json 缺 type:module（插件 ESM-only）。若测试本身有误，改测试前必须先说明理由。写测试挂功能 ID 用 tests/fn.ts 的 fnTest，禁裸 it/describe 挂 ID。"
+    }
+  },
+  "trace_cmd": [
+    "npx",
+    "--no",
+    "--",
+    "vitest",
+    "run"
+  ],
+  "trace_env": {
+    "TRACE_MAP": "1"
+  },
+  "source_dirs": [
+    "src"
+  ],
+  "test_dirs": [
+    "tests"
+  ]
+}

@@ -1,0 +1,11 @@
+name = "desk-configurator-api"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# D1 绑定：database_id 是占位值，init 后用 `wrangler d1 create <name>` 的真 id 替换。
+# vitest workers pool 走本地 miniflare 实例，不连真库——测试里写 D1 不需要真凭据。
+[[d1_databases]]
+binding = "DB"
+database_name = "desk-configurator-api-db"
+database_id = "00000000-0000-0000-0000-000000000000"
