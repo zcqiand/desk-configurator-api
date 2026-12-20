@@ -1,5 +1,6 @@
 import type { AppEnv } from "./app-env";
 import { requireSecret } from "./app-env";
+import { sendQqNotification } from "./qq";
 import type { RfqRequest } from "./rfq-schema";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -37,7 +38,7 @@ export async function sendBuyerConfirmation(
   }
 }
 
-/** 销售侧通知：统一 webhook + 通用询盘卡片（飞书/企微/Telegram 由 webhook 端点适配）。 */
+/** 销售侧通知：QQ 机器人官方主动消息（单聊/群聊由 QQ_NOTIFY_TARGET 前缀决定）。 */
 export async function sendSalesNotification(
   env: AppEnv,
   rfq: RfqRequest,
@@ -45,28 +46,7 @@ export async function sendSalesNotification(
   configId: string,
   fetchImpl: FetchLike,
 ): Promise<NotifyStatus> {
-  const webhookUrl = requireSecret(env, "RFQ_NOTIFY_WEBHOOK_URL");
-  const card = {
-    title: "新询盘（RFQ）",
-    rfqId,
-    configId,
-    buyerEmail: rfq.buyer.email,
-    country: rfq.buyer.country,
-    quantity: rfq.buyer.quantity,
-    plugStandard: rfq.buyer.plugStandard,
-    oemBranding: rfq.buyer.oemBranding ?? null,
-    configRestorePath: `/api/config/${configId}`,
-  };
-  try {
-    const res = await fetchImpl(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(card),
-    });
-    return res.ok ? "sent" : "failed";
-  } catch {
-    return "failed";
-  }
+  return sendQqNotification(env, rfq, rfqId, configId, fetchImpl);
 }
 
 export async function notifyRfq(

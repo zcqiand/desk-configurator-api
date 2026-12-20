@@ -1,0 +1,41 @@
+name: qq-targets
+
+# 手动触发：查看 QQ 回调事件写入 D1 的会话 target（user_openid / group_openid）。
+# 用法：给机器人发一条私聊消息（或群里 @ 机器人）后手动运行本工作流，读出 scene/target_id，
+# 拼成 user:<id> 或 group:<id> 写入 GitHub Secret QQ_NOTIFY_TARGET 并重跑 deploy-api。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: 回填真实 database_id（仅工作副本）
+        run: |
+          set -euo pipefail
+          DB_NAME=desk-configurator-api-db
+          DB_ID="$(npx wrangler d1 list --json | jq -r --arg n "$DB_NAME" '.[] | select(.name == $n) | (.uuid // .database_id // empty)' | head -n1)"
+          if [ -z "$DB_ID" ] || [ "$DB_ID" = "null" ]; then
+            echo "::error::D1 数据库 $DB_NAME 尚未创建（先跑 deploy-api）"
+            exit 1
+          fi
+          sed -i "s/00000000-0000-0000-0000-000000000000/$DB_ID/" wrangler.toml
+
+      - name: 查询 qq_targets
+        run: npx wrangler d1 execute desk-configurator-api-db --remote --command "SELECT scene, target_id, updated_at FROM qq_targets ORDER BY updated_at DESC LIMIT 20"

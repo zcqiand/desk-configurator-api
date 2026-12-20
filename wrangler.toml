@@ -20,5 +20,5 @@ database_id = "00000000-0000-0000-0000-000000000000"
 binding = "SNAPSHOTS"
 bucket_name = "desk-configurator-snapshots"
 
-# 密钥（RESEND_API_KEY / RFQ_FROM_EMAIL / RFQ_NOTIFY_WEBHOOK_URL）不进本文件：
+# 密钥（RESEND_API_KEY / RFQ_FROM_EMAIL / QQ_BOT_APP_ID / QQ_BOT_APP_SECRET / QQ_NOTIFY_TARGET）不进本文件：
 # 生产用 `wrangler secret put <KEY>` 注入，本地用 `.dev.vars`（gitignore），缺失即 fail-fast。

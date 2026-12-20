@@ -10,7 +10,9 @@ const fullEnv: AppEnv = {
   SNAPSHOTS: workerEnv.SNAPSHOTS,
   RESEND_API_KEY: "re_test_key",
   RFQ_FROM_EMAIL: "sales@example.com",
-  RFQ_NOTIFY_WEBHOOK_URL: "https://hooks.example.com/rfq",
+  QQ_BOT_APP_ID: "test-app-id",
+  QQ_BOT_APP_SECRET: "test-app-secret",
+  QQ_NOTIFY_TARGET: "group:GROUP_OPENID_TEST",
 };
 
 const fetchStub = async (): Promise<Response> => new Response("{}", { status: 200 });

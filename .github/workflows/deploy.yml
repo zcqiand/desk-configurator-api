@@ -1,8 +1,9 @@
 name: deploy-api
 
-# 推送 master 或手动触发：确保 D1/R2 资源 → 远端迁移 → 部署 Cloudflare Worker → 冒烟。
-# 所需 GitHub Secrets（仓库 Settings → Secrets and variables → Actions）：
-#   CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID / RESEND_API_KEY / RFQ_FROM_EMAIL / RFQ_NOTIFY_WEBHOOK_URL
+# 推送 master 或手动触发：确保 D1/R2 资源 → 远端迁移 → 部署 Cloudflare Worker → 写入密钥 → 冒烟。
+# 所需 GitHub Secrets：
+#   CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID / RESEND_API_KEY / RFQ_FROM_EMAIL
+#   QQ_BOT_APP_ID / QQ_BOT_APP_SECRET / QQ_NOTIFY_TARGET（user:<openid> 或 group:<group_openid>）
 # 缺失任一密钥在第一步预检即失败（fail-fast，不写默认值兜底）。
 
 on:
@@ -25,7 +26,9 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       RFQ_FROM_EMAIL: ${{ secrets.RFQ_FROM_EMAIL }}
-      RFQ_NOTIFY_WEBHOOK_URL: ${{ secrets.RFQ_NOTIFY_WEBHOOK_URL }}
+      QQ_BOT_APP_ID: ${{ secrets.QQ_BOT_APP_ID }}
+      QQ_BOT_APP_SECRET: ${{ secrets.QQ_BOT_APP_SECRET }}
+      QQ_NOTIFY_TARGET: ${{ secrets.QQ_NOTIFY_TARGET }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,12 +40,16 @@ jobs:
       - name: 预检 GitHub Secrets（缺失即失败）
         run: |
           missing=0
-          for k in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID RESEND_API_KEY RFQ_FROM_EMAIL RFQ_NOTIFY_WEBHOOK_URL; do
+          for k in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID RESEND_API_KEY RFQ_FROM_EMAIL QQ_BOT_APP_ID QQ_BOT_APP_SECRET QQ_NOTIFY_TARGET; do
             if [ -z "${!k:-}" ]; then
               echo "::error::缺少 GitHub Secret: $k"
               missing=1
             fi
           done
+          case "$QQ_NOTIFY_TARGET" in
+            user:?*|group:?*) ;;
+            *) echo "::error::QQ_NOTIFY_TARGET 必须是 user:<openid> 或 group:<group_openid>"; missing=1 ;;
+          esac
           exit $missing
 
       - run: npm ci
@@ -85,7 +92,9 @@ jobs:
           set -euo pipefail
           printf '%s' "$RESEND_API_KEY" | npx wrangler secret put RESEND_API_KEY
           printf '%s' "$RFQ_FROM_EMAIL" | npx wrangler secret put RFQ_FROM_EMAIL
-          printf '%s' "$RFQ_NOTIFY_WEBHOOK_URL" | npx wrangler secret put RFQ_NOTIFY_WEBHOOK_URL
+          printf '%s' "$QQ_BOT_APP_ID" | npx wrangler secret put QQ_BOT_APP_ID
+          printf '%s' "$QQ_BOT_APP_SECRET" | npx wrangler secret put QQ_BOT_APP_SECRET
+          printf '%s' "$QQ_NOTIFY_TARGET" | npx wrangler secret put QQ_NOTIFY_TARGET
 
       - name: 上线冒烟 GET /healthz
         run: curl -fsS --retry 12 --retry-delay 5 --retry-all-errors https://desk-api.xiangru.uk/healthz

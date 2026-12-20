@@ -7,7 +7,9 @@ import { fnTest } from "./fn";
 
 type FetchCall = { url: string; init?: RequestInit };
 
-function makeFetchStub(statuses: { email?: number; webhook?: number } = {}) {
+function makeFetchStub(
+  statuses: { email?: number; qqMessage?: number; qqTokenError?: boolean } = {},
+) {
   const calls: FetchCall[] = [];
   const fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
     calls.push({ url, init });
@@ -16,8 +18,22 @@ function makeFetchStub(statuses: { email?: number; webhook?: number } = {}) {
         status: statuses.email ?? 200,
       });
     }
-    return new Response(JSON.stringify({ ok: true }), {
-      status: statuses.webhook ?? 200,
+    if (url.includes("/app/getAppAccessToken")) {
+      if (statuses.qqTokenError) {
+        return new Response(
+          JSON.stringify({ code: 100016, message: "invalid appid or secret" }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({ access_token: "tok_test", expires_in: "7200" }),
+        {
+          status: 200,
+        },
+      );
+    }
+    return new Response(JSON.stringify({ id: "msg_1" }), {
+      status: statuses.qqMessage ?? 200,
     });
   };
   return { calls, fetchImpl };
@@ -29,7 +45,9 @@ function baseEnv(overrides: Partial<AppEnv> = {}): AppEnv {
     SNAPSHOTS: workerEnv.SNAPSHOTS,
     RESEND_API_KEY: "re_test_key",
     RFQ_FROM_EMAIL: "sales@example.com",
-    RFQ_NOTIFY_WEBHOOK_URL: "https://hooks.example.com/rfq",
+    QQ_BOT_APP_ID: "test-app-id",
+    QQ_BOT_APP_SECRET: "test-app-secret",
+    QQ_NOTIFY_TARGET: "group:GROUP_OPENID_TEST",
     ...overrides,
   };
 }
@@ -93,7 +111,7 @@ beforeAll(async () => {
 describe("M01.F01 RFQ 接收", () => {
   fnTest(
     ["M01.F01", "M02.F01", "M02.F02", "M03.F01", "M03.F02"],
-    "合法 RFQ：落库 + R2 存快照 + Resend 与 webhook 双达",
+    "合法 RFQ：落库 + R2 存快照 + Resend 与 QQ 机器人双达",
     async () => {
       const { calls, fetchImpl } = makeFetchStub();
       const app = createApp({ fetchImpl });
@@ -132,7 +150,7 @@ describe("M01.F01 RFQ 接收", () => {
       expect(bytes?.byteLength ?? 0).toBeGreaterThan(0);
       expect(stored?.httpMetadata?.contentType).toBe("image/png");
 
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(3);
       const emailCall = calls[0];
       expect(emailCall?.url).toBe("https://api.resend.com/emails");
       const emailHeaders = new Headers(emailCall?.init?.headers);
@@ -148,16 +166,36 @@ describe("M01.F01 RFQ 接收", () => {
       expect(emailPayload.html).toContain(data.rfqId);
       expect(emailPayload.html).toContain(data.configId);
 
-      const webhookCall = calls[1];
-      expect(webhookCall?.url).toBe("https://hooks.example.com/rfq");
-      const card = JSON.parse(String(webhookCall?.init?.body)) as Record<string, unknown>;
-      expect(card.rfqId).toBe(data.rfqId);
-      expect(card.configId).toBe(data.configId);
-      expect(card.buyerEmail).toBe("buyer@example.com");
-      expect(card.country).toBe("US");
-      expect(card.quantity).toBe(50);
-      expect(card.plugStandard).toBe("US");
-      expect(card.oemBranding).toBe("ACME");
+      const tokenCall = calls[1];
+      expect(tokenCall?.url).toBe("https://api.bot.qq.com/app/getAppAccessToken");
+      const tokenPayload = JSON.parse(String(tokenCall?.init?.body)) as {
+        appId: string;
+        clientSecret: string;
+      };
+      expect(tokenPayload).toEqual({
+        appId: "test-app-id",
+        clientSecret: "test-app-secret",
+      });
+
+      const qqCall = calls[2];
+      expect(qqCall?.url).toBe(
+        "https://api.sgroup.qq.com/v2/groups/GROUP_OPENID_TEST/messages",
+      );
+      const qqHeaders = new Headers(qqCall?.init?.headers);
+      expect(qqHeaders.get("Authorization")).toBe("QQBot tok_test");
+      const qqPayload = JSON.parse(String(qqCall?.init?.body)) as {
+        msg_type: number;
+        content: string;
+      };
+      expect(qqPayload.msg_type).toBe(0);
+      expect(qqPayload.content).toContain(`RFQ ${data.rfqId}`);
+      expect(qqPayload.content).toContain(data.configId);
+      expect(qqPayload.content).toContain("buyer@example.com");
+      expect(qqPayload.content).toContain("国家/地区：US");
+      expect(qqPayload.content).toContain("数量：50 套");
+      expect(qqPayload.content).toContain("插头标准：US");
+      expect(qqPayload.content).toContain("OEM 贴牌：ACME");
+      expect(qqPayload.content).toContain(`/api/config/${data.configId}`);
     },
   );
 
@@ -205,10 +243,10 @@ describe("M01.F01 RFQ 接收", () => {
         { key: "SNAPSHOTS", env: baseEnv({ SNAPSHOTS: undefined }) },
         { key: "RESEND_API_KEY", env: baseEnv({ RESEND_API_KEY: undefined }) },
         { key: "RFQ_FROM_EMAIL", env: baseEnv({ RFQ_FROM_EMAIL: "" }) },
-        {
-          key: "RFQ_NOTIFY_WEBHOOK_URL",
-          env: baseEnv({ RFQ_NOTIFY_WEBHOOK_URL: undefined }),
-        },
+        { key: "QQ_BOT_APP_ID", env: baseEnv({ QQ_BOT_APP_ID: undefined }) },
+        { key: "QQ_BOT_APP_SECRET", env: baseEnv({ QQ_BOT_APP_SECRET: "" }) },
+        { key: "QQ_NOTIFY_TARGET", env: baseEnv({ QQ_NOTIFY_TARGET: undefined }) },
+        { key: "QQ_NOTIFY_TARGET", env: baseEnv({ QQ_NOTIFY_TARGET: "not-a-target" }) },
       ];
       for (const item of cases) {
         const { calls, fetchImpl } = makeFetchStub();
@@ -231,16 +269,16 @@ describe("M01.F01 RFQ 接收", () => {
   );
 
   fnTest(
-    ["M01.F01", "M03.F01"],
+    ["M01.F01", "M03.F01", "M03.F02"],
     "通知失败不丢询盘：201 且 notifications 记录 failed",
     async () => {
-      const { fetchImpl } = makeFetchStub({ email: 500, webhook: 200 });
+      const { fetchImpl } = makeFetchStub({ email: 500, qqMessage: 500 });
       const app = createApp({ fetchImpl });
       const body = rfqBody();
       const res = await postRfq(app, body);
       expect(res.status).toBe(201);
       const data = (await res.json()) as RfqResponse;
-      expect(data.notifications).toEqual({ buyerEmail: "failed", salesNotify: "sent" });
+      expect(data.notifications).toEqual({ buyerEmail: "failed", salesNotify: "failed" });
       const row = await workerEnv.DB.prepare(
         "SELECT COUNT(*) AS n FROM rfqs WHERE request_id = ?",
       )
@@ -259,7 +297,7 @@ describe("M01.F01 RFQ 接收", () => {
     const data = (await res.json()) as RfqResponse;
     expect(data.snapshotKey).toBeNull();
     expect(await workerEnv.SNAPSHOTS.get(`snapshots/${data.configId}.png`)).toBeNull();
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
   });
 
   fnTest(["M01.F01"], "请求带 configId 时沿用该值", async () => {
@@ -284,7 +322,7 @@ describe("M01.F02 幂等", () => {
       const first = await postRfq(app, body);
       expect(first.status).toBe(201);
       const firstData = (await first.json()) as RfqResponse;
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(3);
 
       const replay = await postRfq(app, body);
       expect(replay.status).toBe(200);
@@ -293,7 +331,7 @@ describe("M01.F02 幂等", () => {
       expect(replayData.rfqId).toBe(firstData.rfqId);
       expect(replayData.configId).toBe(firstData.configId);
       expect(replayData.snapshotKey).toBe(firstData.snapshotKey);
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(3);
 
       const row = await workerEnv.DB.prepare(
         "SELECT COUNT(*) AS n FROM rfqs WHERE request_id = ?",
@@ -301,6 +339,39 @@ describe("M01.F02 幂等", () => {
         .bind(firstData.rfqId)
         .first<{ n: number }>();
       expect(Number(row?.n ?? 0)).toBe(1);
+    },
+  );
+});
+
+describe("M03.F02 销售侧通知（QQ 机器人）", () => {
+  fnTest(["M03.F02"], "QQ_NOTIFY_TARGET=user:<openid> 时走单聊发消息接口", async () => {
+    const { calls, fetchImpl } = makeFetchStub();
+    const app = createApp({ fetchImpl });
+    const res = await postRfq(
+      app,
+      rfqBody(),
+      baseEnv({ QQ_NOTIFY_TARGET: "user:USER_OPENID_TEST" }),
+    );
+    expect(res.status).toBe(201);
+    expect(calls[2]?.url).toBe(
+      "https://api.sgroup.qq.com/v2/users/USER_OPENID_TEST/messages",
+    );
+  });
+
+  fnTest(
+    ["M01.F01", "M03.F02"],
+    "QQ 凭证换 token 失败降级：salesNotify=failed，询盘照常落库",
+    async () => {
+      const { calls, fetchImpl } = makeFetchStub({ qqTokenError: true });
+      const app = createApp({ fetchImpl });
+      const res = await postRfq(app, rfqBody());
+      expect(res.status).toBe(201);
+      const data = (await res.json()) as RfqResponse;
+      expect(data.notifications).toEqual({ buyerEmail: "sent", salesNotify: "failed" });
+      expect(calls.map((call) => call.url)).toEqual([
+        "https://api.resend.com/emails",
+        "https://api.bot.qq.com/app/getAppAccessToken",
+      ]);
     },
   );
 });

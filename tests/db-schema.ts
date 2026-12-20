@@ -15,6 +15,12 @@ const SCHEMA_STATEMENTS = [
     FOREIGN KEY (config_id) REFERENCES configs(id)
   )`,
   "CREATE INDEX IF NOT EXISTS idx_rfqs_config_id ON rfqs(config_id)",
+  `CREATE TABLE IF NOT EXISTS qq_targets (
+    scene TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (scene, target_id)
+  )`,
 ];
 
 export async function applySchema(db: D1Database): Promise<void> {
