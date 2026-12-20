@@ -90,6 +90,14 @@ curl -s $BASE/healthz
 - D1 结构回滚：本仓迁移只做加法（新建表/索引）；如需回退先备份 `wrangler d1 export`，再执行逆向 SQL；
 - R2 对象：快照键为 `snapshots/<configId>.png`，按前缀清理不会影响其他数据。
 
+## 7.5 CI 自动部署（GitHub Actions，推送即部署）
+
+`.github/workflows/deploy.yml`：push `master` 或手动 `workflow_dispatch` 触发 → 预检 Secrets（缺失 fail-fast）→ 自动 `wrangler d1 create`（不存在时）并把真实 `database_id` `sed` 回填 `wrangler.toml` → 确保 R2 bucket → `wrangler d1 migrations apply --remote` → `wrangler deploy`（首个版本，绑定自定义域 `desk-api.xiangru.uk`）→ `wrangler secret put` 三个运行时密钥 → 冒烟 `GET https://desk-api.xiangru.uk/healthz`。
+
+- 所需 GitHub Secrets：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`RESEND_API_KEY`、`RFQ_FROM_EMAIL`、`RFQ_NOTIFY_WEBHOOK_URL`
+- 前置：`xiangru.uk` 区域须在本 Cloudflare 账号下（wrangler 才能自动建 DNS 与证书）；R2 需在账号内已开通。
+- 本地 `wrangler.toml` 保留全 0 占位 `database_id` 供无凭据本地测试，CI 每次部署时用真实 ID 替换工作副本。
+
 ## 8. 本地已验证（本环境，无真实凭据）
 
 - `npx wrangler deploy --dry-run` exit 0（打包 + 绑定识别）；

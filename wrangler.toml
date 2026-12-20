@@ -3,6 +3,11 @@ main = "src/index.ts"
 compatibility_date = "2025-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# 自定义域（CI 首次部署时由 wrangler 自动创建 DNS 记录与证书；要求 xiangru.uk 区域在本 Cloudflare 账号下）
+routes = [
+  { pattern = "desk-api.xiangru.uk", custom_domain = true }
+]
+
 # D1 绑定：database_id 是占位值，init 后用 `wrangler d1 create <name>` 的真 id 替换。
 # vitest workers pool 走本地 miniflare 实例，不连真库——测试里写 D1 不需要真凭据。
 [[d1_databases]]
